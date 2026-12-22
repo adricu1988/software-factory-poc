@@ -1,0 +1,55 @@
+digraph SDLC {
+    graph [
+        goal="Plan, implement, verify, and review a change"
+        model_stylesheet="
+            *        { model: gpt-5.6-luna; reasoning_effort: low; }
+            .coding  { model: gpt-5.4; reasoning_effort: high; }
+            .review  { model: gpt-5.6-luna; reasoning_effort: medium; }
+        "
+    ]
+
+    start [shape=Mdiamond, label="Start"]
+    exit  [shape=Msquare, label="Exit"]
+
+    plan [
+        label="Plan",
+        class="coding",
+        prompt="Analyze the goal and codebase. Write plan.md with concrete steps and the files to change. Keep scope tight."
+    ]
+    approve [shape=hexagon, label="Approve Plan"]
+    implement [
+        label="Implement",
+        class="coding",
+        prompt="Read plan.md and implement every step. Do not expand scope beyond the plan."
+    ]
+    test [
+        label="Run Checks",
+        max_visits=10,
+        script="if [ -f Makefile ]; then make test 2>&1 || true; elif [ -f package.json ]; then npm test --if-present 2>&1 || true; elif [ -f Cargo.toml ]; then cargo test 2>&1 || true; elif [ -f pyproject.toml ] || [ -f pytest.ini ]; then python -m pytest -q 2>&1 || true; else echo 'No standard test entrypoint found; skipping.'; fi"
+    ]
+    gate [shape=diamond, label="Checks OK?", max_visits=10]
+    fix [
+        label="Fix Failures",
+        class="coding",
+        max_visits=10,
+        prompt="Read the check output and fix failures. Stay within plan.md. Do not expand scope."
+    ]
+    review [
+        label="Review",
+        class="review",
+        shape=tab,
+        prompt="Summarize the changes, risks, and anything still missing versus plan.md. Output only the review."
+    ]
+    ship_gate [shape=hexagon, label="Ship?"]
+
+    start -> plan -> approve
+    approve -> implement [label="[A] Approve"]
+    approve -> plan      [label="[R] Revise"]
+    implement -> test -> gate
+    gate -> review [label="Pass", condition="outcome=succeeded"]
+    gate -> fix    [label="Fail"]
+    fix -> test
+    review -> ship_gate
+    ship_gate -> exit [label="[A] Done"]
+    ship_gate -> fix  [label="[R] More work"]
+}
