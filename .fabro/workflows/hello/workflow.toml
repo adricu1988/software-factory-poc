@@ -1,0 +1,12 @@
+_version = 1
+
+[workflow]
+graph = "workflow.fabro"
+
+# Keep checkpoints local — do not push fabro/run/<id> branches.
+[run.run_branch]
+enabled = true
+push = false
+
+[run.pull_request]
+enabled = false
